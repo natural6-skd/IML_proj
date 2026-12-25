@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+*.zip
+*.pdf
+*.csv
+data/*
+!data/splits.npz
+results/
+11-heartbeat/
+*.pt
+*.pth
+*.joblib
+.DS_Store
