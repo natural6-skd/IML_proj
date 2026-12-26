@@ -1,6 +1,9 @@
 """用小型合成数据验证 C 的 Dataset、MLP 和训练循环。"""
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -44,6 +47,34 @@ class NeuralTests(unittest.TestCase):
         self.assertEqual(result["y_true"].shape, (8,))
         self.assertEqual(result["y_pred"].shape, (8,))
         self.assertTrue(set(result["y_pred"]).issubset({0, 1, 2, 3}))
+
+    def test_training_entrypoint_uses_shared_metrics_and_saves_validation(self):
+        from neural import train
+
+        rng = np.random.default_rng(7)
+        X_train = rng.normal(size=(32, 205)).astype(np.float32)
+        y_train = (np.arange(32) % 4).astype(np.int64)
+        X_val = rng.normal(size=(16, 205)).astype(np.float32)
+        y_val = (np.arange(16) % 4).astype(np.int64)
+        X_test = rng.normal(size=(4, 205)).astype(np.float32)
+        y_test = (np.arange(4) % 4).astype(np.int64)
+        ids = (np.arange(32), np.arange(100, 116), np.arange(200, 204))
+        shared_data = (X_train, y_train, X_val, y_val, X_test, y_test, *ids)
+
+        with TemporaryDirectory() as tmp:
+            with patch.object(train, "load_data", return_value=shared_data), \
+                    patch.object(train, "ROOT", Path(tmp)):
+                train.main([
+                    "mlp", "--epochs", "1", "--patience", "1",
+                    "--batch-size", "8", "--device", "cpu", "--run-id", "test_mlp",
+                ])
+
+            results = Path(tmp) / "results"
+            self.assertTrue((results / "test_mlp_val.json").is_file())
+            self.assertTrue((results / "predictions" / "test_mlp_val.csv").is_file())
+            history_path = results / "training_curves" / "test_mlp_history.csv"
+            self.assertTrue(history_path.is_file())
+            self.assertEqual(len(history_path.read_text(encoding="utf-8").splitlines()), 2)
 
 
 if __name__ == "__main__":
