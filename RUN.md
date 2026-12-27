@@ -88,7 +88,7 @@ python -m unittest -v test_neural
 python -m neural.train mlp --epochs 20 --patience 5 --batch-size 256 --lr 0.001 --seed 42
 ```
 
-基线结构为 `205 → 128 → 64 → 4`，使用 ReLU、交叉熵和 Adam。验证指标及逐样本预测写入 `results/`，逐轮训练/验证 loss 和 Macro F1 写入 `results/training_curves/C0_mlp_history.csv`。训练脚本不会将测试集传入模型或计算测试指标。若运行环境没有 GPU，可使用 `--device cpu`。
+基线结构为 `205 → 128 → 64 → 4`，使用 ReLU、交叉熵和 Adam。验证指标及逐样本预测写入 `results/`，逐轮训练/验证 loss 和 Macro F1 写入 `results/training_curves/C0_mlp_history.csv`，曲线图写入 `results/figures/C0_mlp_training_curve.png`。训练脚本不会将测试集传入模型或计算测试指标。若运行环境没有 GPU，可使用 `--device cpu`。
 
 基础 1D-CNN 使用两层 `Conv1d + ReLU + MaxPool1d`，通道数为 16 和 32，最后使用 64 维隐藏层分类：
 

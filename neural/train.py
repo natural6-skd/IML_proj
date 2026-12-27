@@ -118,6 +118,10 @@ def main(argv=None):
         writer = csv.DictWriter(stream, fieldnames=list(result["history"][0]))
         writer.writeheader()
         writer.writerows(result["history"])
+    from .visualize import save_training_curve
+    curve_path = save_training_curve(
+        result["history"], run_id=run_id, output_dir=ROOT / "results" / "figures",
+    )
 
     pca_path = None
     if args.pca:
@@ -137,7 +141,8 @@ def main(argv=None):
 
     print(json.dumps({"run_id": run_id, "device": str(device),
                       "best_epoch": result["best_epoch"], "metrics": metrics,
-                      "history": str(history_path), "pca": str(pca_path) if pca_path else None},
+                      "history": str(history_path), "curve": str(curve_path),
+                      "pca": str(pca_path) if pca_path else None},
                       ensure_ascii=False, indent=2))
 
 
