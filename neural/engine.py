@@ -43,6 +43,18 @@ def predict(model, loader, device):
     return np.concatenate(truths), np.concatenate(predictions)
 
 
+def extract_embeddings(model, loader, device):
+    """按 loader 顺序导出模型的最后隐藏层表示和对应标签。"""
+    model.eval()
+    embeddings = []
+    truths = []
+    with torch.no_grad():
+        for waveforms, labels in loader:
+            embeddings.append(model.encode(waveforms.to(device)).cpu().numpy())
+            truths.append(labels.numpy())
+    return np.concatenate(embeddings), np.concatenate(truths)
+
+
 def fit(model, train_loader, val_loader, *, device="cpu", learning_rate=1e-3,
         weight_decay=0.0, epochs=20, patience=5, min_delta=0.0,
         criterion=None, metric_fn=None):

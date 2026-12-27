@@ -74,7 +74,7 @@ python -m traditional.train lr --C 0.1
 python summarize.py
 ```
 
-## C 的周五交付：MLP 基线
+## C 的神经网络实验
 
 神经网络依赖 PyTorch。先运行下面的测试确认 Dataset、MLP 前向计算和训练验证循环正常：
 
@@ -88,7 +88,35 @@ python -m unittest -v test_neural
 python -m neural.train mlp --epochs 20 --patience 5 --batch-size 256 --lr 0.001 --seed 42
 ```
 
-基线结构为 `205 → 128 → 64 → 4`，使用 ReLU、交叉熵和 Adam。验证指标及逐样本预测写入 `results/`，逐轮训练/验证 loss 和 Macro F1 写入 `results/training_curves/C0_mlp_history.csv`。训练脚本不会将测试集传入模型或计算测试指标。若运行环境没有 GPU，可使用 `--device cpu`。完成 MLP 结果后再进行周六的 CNN 和改进实验。
+基线结构为 `205 → 128 → 64 → 4`，使用 ReLU、交叉熵和 Adam。验证指标及逐样本预测写入 `results/`，逐轮训练/验证 loss 和 Macro F1 写入 `results/training_curves/C0_mlp_history.csv`。训练脚本不会将测试集传入模型或计算测试指标。若运行环境没有 GPU，可使用 `--device cpu`。
+
+基础 1D-CNN 使用两层 `Conv1d + ReLU + MaxPool1d`，通道数为 16 和 32，最后使用 64 维隐藏层分类：
+
+```bash
+python -m neural.train cnn --epochs 20 --patience 5 --batch-size 256 --lr 0.001 --seed 42 --run-id C1_cnn
+```
+
+每轮只改变一个因素。卷积核大小和 Dropout 对照可以使用：
+
+```bash
+python -m neural.train cnn --kernel-size 3 --epochs 20 --patience 5 --seed 42 --run-id C2_cnn_k3
+python -m neural.train cnn --kernel-size 9 --epochs 20 --patience 5 --seed 42 --run-id C2_cnn_k9
+python -m neural.train cnn --dropout 0.30 --epochs 20 --patience 5 --seed 42 --run-id C3_cnn_dropout
+```
+
+类别加权只改变损失函数，权重由训练集频率计算：
+
+```bash
+python -m neural.train cnn --weighted --epochs 20 --patience 5 --seed 42 --run-id C4_cnn_weighted
+```
+
+在确定代表模型后，可导出 3,000 个验证样本的 CNN 隐藏表示二维 PCA：
+
+```bash
+python -m neural.train cnn --epochs 20 --patience 5 --seed 42 --run-id C1_cnn_pca --pca --pca-samples 3000
+```
+
+PCA 的 CSV、图像和抽样位置保存在 `results/figures/`。抽样位置按验证集顺序记录，之后可以与其他成员使用的验证样本对齐。
 
 只在组内确定最终方案后，给所选模型和简单基线的训练命令追加 `--test`，最后运行 `python summarize.py --split test`。测试集指标单独保存。根据最终混淆矩阵选出常见误判方向，在预测 CSV 中按样本 ID 找到真实波形并比较。
 
