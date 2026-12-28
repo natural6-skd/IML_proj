@@ -1,7 +1,15 @@
+import contextlib
+import io
+import json
+from functools import partial
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import numpy as np
+from common.metrics import save_results
 from .morphology import groups, peak_features
-from .run import HAND, RUNS
+from .run import HAND, RUNS, main
 
 
 class FeatureTests(unittest.TestCase):
@@ -32,6 +40,7 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(RUNS["B5_weighted"][:2], (HAND, "balanced"))
         self.assertEqual(RUNS["B3_combined"][0], HAND + ("raw",))
 
+
 class PaddingTests(unittest.TestCase):
     def test_suffix_and_interpolation(self):
         from .padding import stretch, trailing
@@ -39,3 +48,34 @@ class PaddingTests(unittest.TestCase):
                       [0, 0, 1, 0, 1]], dtype=np.float32)
         np.testing.assert_array_equal(trailing(x), [5, 4, 2, 0])
         np.testing.assert_allclose(stretch(x), [[0]*5, [1]*5, [1, .5, 0, .5, 1], x[-1]])
+
+
+class EvaluationTests(unittest.TestCase):
+    def test_requires_one_explicit_test_model(self):
+        with patch("features.run.load_data") as load, contextlib.redirect_stderr(io.StringIO()):
+            for args in (["--test"], ["--test", "--runs", "B2_shape", "B3_combined"]):
+                with self.assertRaises(SystemExit) as exc:
+                    main(args)
+                self.assertEqual(exc.exception.code, 2)
+            load.assert_not_called()
+
+    def test_synthetic_split_outputs(self):
+        x = np.eye(4, 205, dtype=np.float32)
+        y = np.arange(4)
+        parts = (x, y, x[:2], y[:2], x[2:], y[2:], y, y[:2]+10, y[2:]+20)
+        with (
+            TemporaryDirectory() as tmp,
+            patch("features.run.load_data", return_value=parts),
+            patch("features.run.save_results", partial(save_results, folder=tmp)),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            main(["--runs", "B3_combined"])
+            main(["--runs", "B3_combined", "--test"])
+            for split, ids, labels in [("val", parts[7], parts[3]), ("test", parts[8], parts[5])]:
+                stem = "B3_combined_" + split
+                record = json.loads((Path(tmp) / (stem + ".json")).read_text(encoding="utf8"))
+                self.assertEqual(record["split"], split)
+                self.assertEqual(len(record["settings"]["features"]), 239)
+                csv = Path(tmp) / "predictions" / (stem + ".csv")
+                rows = np.loadtxt(csv, delimiter=",", skiprows=1, dtype=int)
+                np.testing.assert_array_equal(rows[:, :2], np.column_stack((ids, labels)))

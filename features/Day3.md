@@ -14,7 +14,19 @@ python summarize.py
 python -m unittest -q test_common features.test_features
 ~~~
 
-验证指标及参数保存在 results/ 下各编号的 JSON，逐条预测在 results/predictions/，图在 results/figures/。全组冻结模型并由 A 完成最终评估后，可用 python -m features.analysis --test-predictions <最终模型的测试预测CSV路径> 绘制最终错例图。需要公共 save_results 的三列格式和完整测试集 ID。该选项本次未启用。
+验证指标及参数保存在 `results/` 下各编号的 JSON，逐条预测在 `results/predictions/`，图在 `results/figures/`。
+
+## 最终评估（仅供全组冻结模型后由 A 运行）
+
+若选定 B3，以下命令保持 70,000 条训练样本和原有参数不变，仅将评价对象改为留出的测试集。默认验证流程不会调用这些命令。`--test` 必须配合单个明确指定的模型，避免批量在测试集上比较候选方案。
+
+~~~sh
+python -m features.run --runs B3_combined --test
+python summarize.py --split test
+python -m features.analysis --test-predictions results/predictions/B3_combined_test.csv
+~~~
+
+测试结果单独写入 `results/B3_combined_test.json` 和上面的 CSV，图为 `results/figures/cases_B3_combined_test.png`。如果 A 已生成最终预测，直接运行最后一条并替换路径即可，无须重新训练。支持其他路线使用公共 `save_results` 生成的三列 CSV，要求包含完整测试集 ID 和一致的真实标签。绘图脚本按 ID 对齐，行顺序可不同。
 
 ## 末尾连续零
 

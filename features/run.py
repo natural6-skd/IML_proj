@@ -1,4 +1,4 @@
-"""Run B2-B5 on the shared validation split with python -m features.run."""
+"""Run B2-B5 on validation by default. Use --test only for a frozen model."""
 import argparse
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
@@ -18,16 +18,20 @@ RUNS = {
 }
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", nargs="+", choices=RUNS, default=list(RUNS))
-    args = parser.parse_args()
-    X, y, V, v, _, _, _, ids, _ = load_data(return_ids=True)
-    train, val = groups(X), groups(V)
-    for run in args.runs:
+    parser.add_argument("--runs", nargs="+", choices=RUNS)
+    parser.add_argument("--test", action="store_true", help="Evaluate one explicitly selected model on test.")
+    args = parser.parse_args(argv)
+    if args.test and len(args.runs or []) != 1:
+        parser.error("--test requires exactly one frozen model via --runs")
+    X, y, V, v, T, t, _, val_ids, test_ids = load_data(return_ids=True)
+    split, signals, labels, ids = ("test", T, t, test_ids) if args.test else ("val", V, v, val_ids)
+    train, holdout = groups(X), groups(signals)
+    for run in args.runs or RUNS:
         keys, weight, reason = RUNS[run]
         names = [name for k in keys for name in train[k][0]]
-        A, B = [np.column_stack([data[k][1] for k in keys]) for data in (train, val)]
+        A, B = [np.column_stack([data[k][1] for k in keys]) for data in (train, holdout)]
         if not np.isfinite(A).all() or not np.isfinite(B).all():
             raise ValueError("Non-finite input")
         model = RandomForestClassifier(n_estimators=100, random_state=SEED, n_jobs=4,
@@ -36,8 +40,8 @@ def main():
         settings = dict(seed=SEED, rf=model.get_params(), features=names, reason=reason,
                         train_macro_f1=evaluate(y, model.predict(A))["macro_f1"],
                         importance=dict(zip(names, model.feature_importances_.tolist())))
-        scores = save_results(run, "val", ids, v, model.predict(B), settings=settings)
-        print(run, len(names), scores, flush=True)
+        scores = save_results(run, split, ids, labels, model.predict(B), settings=settings)
+        print(run, split, len(names), scores, flush=True)
 
 
 if __name__ == "__main__":
