@@ -118,6 +118,22 @@ python -m neural.train cnn --epochs 20 --patience 5 --seed 42 --run-id C1_cnn_pc
 
 PCA 的 CSV、图像和抽样位置保存在 `results/figures/`。抽样位置按验证集顺序记录，之后可以与其他成员使用的验证样本对齐。
 
+### C 的最终测试
+
+最终测试只加载验证阶段保存的最佳模型权重，不会重新训练或根据测试集选择参数。C2 k9 的权重尚未保存时，先用完全相同的参数重跑验证选模：
+
+```bash
+python -m neural.train cnn --kernel-size 9 --epochs 20 --patience 5 --batch-size 256 --lr 0.001 --seed 42 --device cpu --run-id C2_cnn_k9
+```
+
+该命令会根据验证 Macro F1 保存 `results/models/C2_cnn_k9_best.pt`。然后运行一次最终测试：
+
+```bash
+python -m neural.train cnn --test --run-id C2_cnn_k9 --device cpu
+```
+
+结果写入 `results/C2_cnn_k9_test.json` 和 `results/predictions/C2_cnn_k9_test.csv`。测试模式从关联的验证 JSON 读取网络结构，并加载对应的最佳 checkpoint。
+
 只在组内确定最终方案后，给所选模型和简单基线的训练命令追加 `--test`，最后运行 `python summarize.py --split test`。测试集指标单独保存。根据最终混淆矩阵选出常见误判方向，在预测 CSV 中按样本 ID 找到真实波形并比较。
 
 课程允许 AI 辅助编程，报告和展示幻灯片由组员自行完成。

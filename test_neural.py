@@ -72,9 +72,24 @@ class NeuralTests(unittest.TestCase):
             results = Path(tmp) / "results"
             self.assertTrue((results / "test_mlp_val.json").is_file())
             self.assertTrue((results / "predictions" / "test_mlp_val.csv").is_file())
+            self.assertTrue((results / "models" / "test_mlp_best.pt").is_file())
             history_path = results / "training_curves" / "test_mlp_history.csv"
             self.assertTrue(history_path.is_file())
             self.assertEqual(len(history_path.read_text(encoding="utf-8").splitlines()), 2)
+
+            with patch.object(train, "load_data", return_value=shared_data), \
+                    patch.object(train, "ROOT", Path(tmp)), \
+                    patch.object(train, "fit", side_effect=AssertionError("test mode must not retrain")):
+                train.main([
+                    "mlp", "--test", "--run-id", "test_mlp",
+                    "--batch-size", "8", "--device", "cpu",
+                ])
+            self.assertTrue((results / "test_mlp_test.json").is_file())
+            self.assertTrue((results / "predictions" / "test_mlp_test.csv").is_file())
+            import json
+            test_record = json.loads((results / "test_mlp_test.json").read_text(encoding="utf-8"))
+            self.assertEqual(test_record["settings"]["selected_by"], "validation Macro F1")
+            self.assertEqual(test_record["settings"]["validation_run_id"], "test_mlp")
 
 
 if __name__ == "__main__":
